@@ -1,0 +1,30 @@
+# Python & caches
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+
+# Marimo session cache & static HTML exports
+__marimo__/
+/*.html
+.nojekyll
+
+# Lab data, DuckDB files & crawler storage
+data/
+*.duckdb
+*.duckdb.wal
+*.duckdb.tmp
+*.progress.json
+.crawlee_storage/
+storage/
+
+# OS artifacts
+.DS_Store
