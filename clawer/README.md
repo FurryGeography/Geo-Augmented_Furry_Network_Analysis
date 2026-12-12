@@ -1,4 +1,4 @@
-# Furry Geography Lab
+# Clawer
 
 `uv run marimo run dashboard.py` 默认按顺序只读打开 `data/furry_500k_final.duckdb` → `data/furry_200k.duckdb` → `data/furry_50k.duckdb` → `data/furry_lab.duckdb`（可在顶部路径框切换）。样本来自 Bluesky 种子账号的关注网络，不能据此认定个人身份、居住地或总体占比。
 

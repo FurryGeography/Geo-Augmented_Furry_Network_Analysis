@@ -1,0 +1,88 @@
+convention_id,action,pattern,note
+# action: add = extra alias | require_year = name only counts with a year (e.g. "Wild Nights 2026") | disable = drop the name alias | replace = use this pattern instead of the name alias | exclude = still matched, but left out of the analysis set (reason in note)
+# Patterns are regular expressions matched case-insensitively against post text + "#hashtags"; (?-i:...) makes a part case-sensitive.
+# Y = optional year suffix, YR = required year suffix; both are expanded by buildConventions().
+# add_sfw = extra alias that only counts in posts without explicit sexual vocabulary.
+# Bare upper-case abbreviations below were kept because their monthly counts peak sharply at con time
+# (e.g. bare MFF: ~10,400 posts in Dec 2025 vs ~300-500 in other months). AC, FC, NFC, EF, FE, VF, IFC, FM
+# were NOT kept bare: their background (air conditioning, football clubs, NFL, Fire Emblem...) is too large.
+midwest_furfest,add,\bmff[\s_'-]*YR\b,
+midwest_furfest,add,\bfur[\s_-]*fest(?:[\s_'-]*Y)?\b,"bare ""FurFest"" = MFF: 810 posts in Dec 2025 vs ~15-20/month otherwise; Brasil/Barkada/... FurFest match first"
+midwest_furfest,add_sfw,(?-i:\bMFF\b),"bare MFF is also a porn tag"
+midwest_furfest,add_sfw,#mff\b,
+anthrocon,add,\bac[\s_'-]*20(?:2[4-7])\b,"AC2026 / AC 2026; bare AC is air conditioning / Animal Crossing"
+anthrocon,add,#ac2[4-7]\b,
+furry_weekend_atlanta,add,\bfwa[\s_'-]*YR\b,
+furry_weekend_atlanta,add_sfw,(?-i:\bFWA\b)|#fwa\b,
+texas_furry_fiesta,add_sfw,(?-i:\bTFF\b),
+anthro_new_england,add_sfw,(?-i:\bANE\b),
+anthro_northwest,add_sfw,(?-i:\bANW\b),
+anthro_weekend_utah,add_sfw,(?-i:\bAWU\b),
+anthro_socal,add_sfw,(?-i:\bASC\b),
+nordicfuzzcon,add,\bnfc[\s_'-]*20(?:2[4-7])\b,"NFC alone is also the NFL conference / near-field"
+nordicfuzzcon,add,#nfc2[4-7]\b,
+eurofurence,add,\bef[\s_'-]*(?:29|30|31)\b,"EF29 = 2025, EF30 = 2026"
+eurofurence,add,\bef[\s_'-]*20(?:2[4-7])\b,
+eurofurence,add,\beuro[\s_-]*furence[\s_'-]*(?:29|30|31)\b,
+further_confusion,replace,(?-i:\bFurther[\s_-]*Confusion\b)|\bfurther[\s_-]*confusion[\s_'-]*YR\b|#furtherconfusion\b,"""further confusion"" is ordinary English: needs Title Case, a year or a hashtag"
+further_confusion,add,\bfc[\s_'-]*20(?:2[4-7])\b,
+texas_furry_fiesta,add,\btff[\s_'-]*20(?:2[4-7])\b,
+texas_furry_fiesta,add,\bfurry[\s_-]*fiesta(?:[\s_'-]*Y)?\b,"former name of TFF"
+texas_furry_siesta,add,\btfs[\s_'-]*20(?:2[4-7])\b,
+biggest_little_fur_con,add,\bblfc(?:[\s_'-]*Y)?\b,
+las_vegas_fur_con,add,\blvfc(?:[\s_'-]*Y)?\b,
+confuzzled,add,\bcfz(?:[\s_'-]*Y)?\b,
+anthro_new_england,add,\bane[\s_'-]*20(?:2[4-7])\b,
+furnal_equinox,add,\bfe[\s_'-]*20(?:2[4-7])\b,"check: FE is also Fire Emblem"
+anthro_socal,add,\basc[\s_'-]*20(?:2[4-7])\b,"check: ASC is ambiguous"
+anthro_weekend_utah,add,\bawu[\s_'-]*20(?:2[4-7])\b,
+vancoufur,add,\bvf[\s_'-]*20(?:2[4-7])\b,
+indyfurcon,add,\bifc[\s_'-]*20(?:2[4-7])\b,
+furpocalypse,add,\bfurpoc(?:[\s_'-]*Y)?\b,
+japan_meeting_of_furries,add,\bjmof(?:[\s_'-]*Y)?\b,
+unfurgettable_taiwan_furry_gathering,add,\butfg(?:[\s_'-]*Y)?\b,
+furry_down_under,add,\bfurdu(?:[\s_'-]*Y)?\b,
+golden_state_fur_con,add,\bgsfc(?:[\s_'-]*Y)?\b,
+golden_state_fur_con,add,\bgs[\s_-]*fur(?:ry)?[\s_-]*con(?:[\s_'-]*Y)?\b,
+anthro_northwest,add,\banw[\s_'-]*20(?:2[4-7])\b,"ANW alone is also American Ninja Warrior"
+painted_desert_fur_con,add,\bpdfc(?:[\s_'-]*Y)?\b,
+lone_star_fur_con,add,\blsfc(?:[\s_'-]*Y)?\b,
+melbourne_fur_con,add,\bmelb[\s_-]*fur(?:ry)?[\s_-]*con(?:[\s_'-]*Y)?\b,
+megaplex,add,\bmegaplex[\s_-]*con(?:vention)?(?:[\s_'-]*Y)?\b,"check: Megaplex is also a Utah cinema chain"
+bewhiskered,add,\bbewhiskered[\s_-]*con(?:[\s_'-]*Y)?\b,
+la_kdd_madrid,add,\bkdd[\s_-]*madrid(?:[\s_'-]*Y)?\b,
+east,replace,#east[\s_'-]*20(?:2[4-7])\b,"'East' is a plain word: hashtag + year only"
+socom,disable,,"SOCOM is a video game"
+pawsome,disable,,"""Have a pawsome 2026"" greetings"
+howloween,disable,,"""Happy Howloween 2026"" greetings; Heartland Howloween is unaffected"
+another_furry_con,replace,(?-i:\bAnother[\s_-]*Fur(?:ry)?[\s_-]*Con(?:vention)?\b)|\banother[\s_-]*fur(?:ry)?[\s_-]*con(?:vention)?[\s_'-]*YR\b|#anotherfurrycon\b,"""another furry con"" is a common phrase: Title Case, year or hashtag only"
+myfurcon,replace,(?-i:\bMY[\s_-]*Fur[\s_-]*Con\b)|\bmyfurcon[\s_'-]*YR\b,"""my furry con"" is a common phrase"
+furryest,replace,(?-i:\bFurryEST\b)|\bfurry[\s_-]*est[\s_'-]*YR\b,"""furest"" / ""furry-est"" are puns"
+furry_r_con,replace,\bfurry[\s_-]+r[\s_-]+con(?:[\s_'-]*Y)?\b,"""furrcon"" is a misspelling of furcon"
+furpile,require_year,,"also a generic word and a Pennsylvania plush show"
+reffurence,require_year,,"pun on reference sheet"
+patas,require_year,,"Portuguese for paws"
+moonfest,require_year,,
+furcamp,require_year,,
+wild_nights,require_year,,
+wild_north,require_year,,
+volley_weekend,require_year,,
+furry_retreat,require_year,,
+furry_cruise,require_year,,
+furry_takeover,require_year,,
+the_bigger_one,require_year,,
+get_out_the_float,require_year,,
+tails_of_summer,require_year,,
+campfire_tails,require_year,,
+its_ruff_out,require_year,,
+hi_furry,require_year,,
+furst_class,require_year,,
+fur_feast,require_year,,
+kraz,require_year,,
+h_con,require_year,,
+2dance,require_year,,
+fuve,require_year,,
+goldenhorn,require_year,,"Golden Horn is also Istanbul's estuary"
+capricon,require_year,,"Capricon is also a Chicago sci-fi con"
+furry_cruise,exclude,,"cruise: no fixed location"
+melbourne_furry_convention,disable,,"2025 name of Melbourne Fur Con; mentions go to melbourne_fur_con"
