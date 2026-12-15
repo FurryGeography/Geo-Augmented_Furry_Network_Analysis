@@ -20,6 +20,7 @@ MERGE_SPLIT_RUNS = {
     "Distance, 500 km": "bandwidth_500_within_country",
     "Country only": "country_global",
     "Country only, US conventions excluded": "country_global_no_USA",
+    "Distance, 250 km, US conventions excluded": "bandwidth_250_global_no_USA",
     # alpha sensitivity (other weights of the geographic layer, global nulls)
     "Country only, α = 0.10": "country_global_alpha010",
     "Country only, α = 0.50": "country_global_alpha050",
@@ -30,7 +31,10 @@ NULL_RUNS = {
     "Distance, 250 km": ("bandwidth_250_global", "bandwidth_250_within_country"),
     "Distance, 500 km": ("bandwidth_500_within_country",),
     "Country only": ("country_global", "country_popularity", "country_popularity_10"),
-    "Country only, US conventions excluded": ("country_global_no_USA", "country_popularity_no_USA"),
+    "Country only, US conventions excluded": (
+        "country_global_no_USA", "country_popularity_no_USA", "country_popularity_10_no_USA"
+    ),
+    "Distance, 250 km, US conventions excluded": ("bandwidth_250_global_no_USA",),
     "Country only, α = 0.10": ("country_global_alpha010",),
     "Country only, α = 0.50": ("country_global_alpha050",),
     "Country only, US conventions excluded, α = 0.10": ("country_global_no_USA_alpha010",),

@@ -16,8 +16,10 @@ TESTS = {
     "country_global": ("Country only", "allSample"),
     "country_popularity": ("Country only", "allSample"),
     "country_popularity_10": ("Country only", "allSample"),
+    "bandwidth_250_global_no_USA": ("Distance, 250 km", "noUSASample"),
     "country_global_no_USA": ("Country only", "noUSASample"),
-    "country_popularity_no_USA": ("Country only", "noUSASample")
+    "country_popularity_no_USA": ("Country only", "noUSASample"),
+    "country_popularity_10_no_USA": ("Country only", "noUSASample")
 }
 # Rows of the seed stability table: network in seed_summary.csv -> label
 STABILITY = {

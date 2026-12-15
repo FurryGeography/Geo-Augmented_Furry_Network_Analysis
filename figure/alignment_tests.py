@@ -1,14 +1,16 @@
 import os, json
 import numpy as np
 import pandas as pd
+from matplotlib.ticker import MaxNLocator
 from typing import Iterable
 
+from __plot import plt, TICK_SIZE
 from setting.mytype import PATHS
 from analysis.constant import FOLDER as ANALYSIS_FOLDER, FILES as ANALYSIS_FILES
-from .constant import FOLDER, FILES, FORMATS, FIG_SIZE, BLUE, REFERENCE
-from .__style import paperStyle, newFigure, saveFigure, saveCaptions, numberText, signed
+from .constant import FOLDER, FILES, FORMATS, BLUE, INK, REFERENCE
+from .__style import paperStyle, saveFigure, saveCaptions, numberText, signed
 from .__text import text
-from .__null import nullBlocks, nullLegend, legendAbove
+from .__null import nullLayout, nullPanel, nullLegend, LABEL_BOX
 
 # Figure 3a: AMI(C_F, C) of every representation, (run, summary key)
 OBSERVED = {
@@ -17,51 +19,51 @@ OBSERVED = {
     "Distance, 500 km": ("bandwidth_500_within_country", "AMI_geographic"),
     "Country only": ("country_global", "AMI_geographic")
 }
-# Figures 3b, 3c: sample (title key) -> geographic layer -> its tests (one null model each), top
-# to bottom. Tests of one layer and sample share the observed networks (same ΔAMI).
+# Figure 3b: sample (its name in the caption, panels left to right) -> geographic layer -> its tests
+# (one null model each), top to bottom. Tests of one layer and sample share the observed networks (same ΔAMI).
 TESTS = {
-    "testsAllTitle": {
+    "allUsers": {
         "Distance, 250 km": ("bandwidth_250_global", "bandwidth_250_within_country"),
         "Distance, 500 km": ("bandwidth_500_within_country",),
         "Country only": ("country_global", "country_popularity", "country_popularity_10")
     },
-    "testsNoUSATitle": {
-        "Country only": ("country_global_no_USA", "country_popularity_no_USA")
+    "noUSA": {
+        "Distance, 250 km": ("bandwidth_250_global_no_USA",),
+        "Country only": ("country_global_no_USA", "country_popularity_no_USA", "country_popularity_10_no_USA")
     }
 }
-# File of each sample's figure
-TEST_FILES = {"testsAllTitle": FILES.testsAll, "testsNoUSATitle": FILES.testsNoUSA}
 SCALE = 1e3  # ΔAMI printed in units of 10^-3
 
 def alignmentTestFigure(
     dataPath: PATHS,
     observed: dict[str, tuple[str, str]] = OBSERVED,
     tests: dict[str, dict[str, tuple[str, ...]]] = TESTS,
-    figsize: str | tuple[float, float] = FIG_SIZE,
     formats: Iterable[str] = FORMATS
 ) -> pd.DataFrame:
     """
-    Figure 3. National organisation against global, popularity-stratified and within-country nulls;
-    one figure per panel.
+    Figure 3. National organisation against global, popularity-stratified and within-country nulls.
+    Row labels are written inside the plots (no y axis labels). 3a "D_1_4" (6.5 x 12 in) and 3b
+    "D_3_4" (19.5 x 12 in) side by side are "W".
 
     3a (fig3a_observed_ami): observed AMI(C_F, C) of the user-convention network without geography
-       and with each geographic layer (all users; seed and trials as in the runs).
-    3b (fig3b_tests_all_users), 3c (fig3c_tests_no_usa, US conventions excluded): one row per
-       permutation test, grouped by geographic layer. Per row the null ΔAMI of the 999 permuted
-       networks (violin, 95% interval, median) and the one-sided p; per layer the observed ΔAMI
-       (red), shared by its tests; ΔAMI = 0 grey dashed. The null models test different things
-       (global: any locations; popularity-stratified: locations of conventions of similar
-       popularity; within-country: locations inside each country); a significant test next to a
-       non-significant one is not itself a significant difference between them.
+       and with each geographic layer (all users; seed and trials as in the runs); network name
+       above its point, value and difference from no geography below it.
+    3b (fig3b_permutation_tests): all users (left) and US conventions excluded (right), rows lined
+       up, one legend below; no panel titles (samples and users in the caption). One row per permutation test, grouped by geographic layer (heading,
+       then the null model above its row). Per row the null ΔAMI of the 999 permuted networks
+       (violin, 95% interval, median) and the one-sided p; per layer the observed ΔAMI (red, value
+       on the heading line), shared by its tests; ΔAMI = 0 grey dashed. Layers not tested in a
+       sample: "Not tested". The null models test different things (global: any locations;
+       popularity-stratified: locations of conventions of similar popularity; within-country:
+       locations inside each country); a significant test next to a non-significant one is not
+       itself a significant difference between them.
 
     Keys of observed and the layers of tests are labels in figure/__text.py; the keys of tests
-        are those of TEST_FILES.
-    figsize: __plot figure size ("D" 13 x 12 in by default).
+        (allUsers, noUSA) name the samples in the caption of 3b.
 
     Reads Data/Analysis/<run>/analysis_summary.json and spatial_permutations.csv.
-    Saved to Data/Figure: fig3a_observed_ami.<format>, fig3b_tests_all_users.<format>,
-    fig3c_tests_no_usa.<format>, titles and notes in figures.md; alignment_tests.csv
-    (one row per test). Returns that table.
+    Saved to Data/Figure: fig3a_observed_ami.<format>, fig3b_permutation_tests.<format>, titles
+    and notes in figures.md; alignment_tests.csv (one row per test). Returns that table.
     """
     rows, panels = [], {}
     for title, layers in tests.items():
@@ -83,44 +85,48 @@ def alignmentTestFigure(
     table = pd.DataFrame(rows)
     paperStyle()
 
-    # 3a: observed AMI
-    fig, ax = newFigure(figsize)
+    # 3a: observed AMI, one row per network (top to bottom), name above its point
+    fig, ax = plt.figure("D_1_4")
     names = list(observed)
     ami = np.array([_summary(dataPath, run)[key] for run, key in observed.values()])
-    y = np.arange(len(names))[::-1]
     ax.axvline(ami[0], color=REFERENCE, linewidth=2.5, linestyle="--", zorder=1)
-    ax.scatter(ami, y, s=400, color=BLUE, edgecolor="white", linewidth=1.5, zorder=3)
-    for yi, value in zip(y, ami):
-        label = f"{value:.4f}" if value == ami[0] else f"{value:.4f} ({signed(value - ami[0], 4)})"
-        left = value < ami[0]
+    ax.scatter(ami, range(len(names)), s=400, color=BLUE, edgecolor="white", linewidth=1.5, zorder=3)
+    for y, (name, value) in enumerate(zip(names, ami)):
         ax.annotate(
-            label, (value, yi), xytext=(-16 if left else 16, 0), textcoords="offset points",
-            va="center", ha="right" if left else "left", **numberText()
+            text(name), (0.04, y - 0.3), xycoords=("axes fraction", "data"), ha="left", va="center",
+            fontsize=TICK_SIZE, color=INK, bbox=LABEL_BOX
         )
-    ax.set_yticks(y, [text(name) for name in names])
+        label = f"{value:.4f}" if y == 0 else f"{value:.4f}\n{signed(value - ami[0], 4)}"
+        ax.annotate(
+            label, (value, y), xytext=(0, -22), textcoords="offset points", ha="center", va="top",
+            bbox=LABEL_BOX, **numberText()
+        )
     span = ami.max() - ami.min()
-    ax.set_xlim(ami.min() - 0.75 * span, ami.max() + 0.75 * span)
-    ax.set_ylim(-0.6, len(names) - 0.4)
+    ax.set_xlim(ami.min() - 0.5 * span, ami.max() + 0.5 * span)
+    ax.xaxis.set_major_locator(MaxNLocator(4))
+    ax.set_ylim(len(names) - 0.45, -0.6)
+    ax.set_yticks([])
     ax.set_xlabel(text("amiAxis"))
-    ax.set_ylabel(text("network"))
     saveFigure(fig, dataPath, FILES.observedAMI, formats)
     captions = {FILES.observedAMI: (text("alignmentTitle"), text("alignmentNote"))}
 
-    # 3b, 3c: tests of one sample each
+    # 3b: tests of both samples side by side, rows lined up, one legend below
     handles, labels = nullLegend(
         text("nullDistribution", n=int(table["permutations"].iloc[0])),
         text("nullInterval"), text("observedDelta"), text("zero")
     )
-    for title, (blocks, users) in panels.items():
-        fig, ax = newFigure(figsize)
-        nullBlocks(ax, blocks, lambda v: signed(v, 2), zero=True)
+    layout = nullLayout(*(blocks for blocks, _ in panels.values()))
+    figure = plt.subplot("D_3_4", 1, 2)
+    figure.axs[0].get_subplotspec().get_gridspec().set_height_ratios([10, 1])  # legend row: its legend
+    for ax, (title, (blocks, users)) in zip(figure.axs, panels.items()):
+        nullPanel(ax, blocks, layout, lambda v: signed(v, 2), zero=True, missing=text("notTested"))
         ax.set_xlabel(text("deltaAxis"))
-        legendAbove(ax, handles, labels)
-        saveFigure(fig, dataPath, TEST_FILES[title], formats)
-        captions[TEST_FILES[title]] = (
-            text(title, n=int(users)),
-            f"{text('nullModelsNote')} {text('testNote')}"
-        )
+    figure.legend(handles, labels, ncol=2, handlelength=2.2)
+    saveFigure(figure.fig, dataPath, FILES.tests, formats)
+    captions[FILES.tests] = (
+        text("testsTitle", **{title: int(users) for title, (_, users) in panels.items()}),
+        f"{text('nullModelsNote')} {text('testNote')} {text('notTestedNote')}"
+    )
 
     saveCaptions(dataPath, captions)
     table.to_csv(os.path.join(dataPath, FOLDER, FILES.alignmentSummary), index=False, encoding="utf-8-sig")

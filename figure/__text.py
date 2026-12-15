@@ -5,7 +5,8 @@ _TEXT = {
     "mapTitle": "Convention locations: {n} conventions in {k} countries (not user locations)",
     "mapNote": (
         "Each circle is a convention at its venue (convention locations, not user locations); circle area"
-        " is proportional to the number of users mentioning the convention. Equal Earth projection."
+        " grows with the square root of the number of users mentioning the convention (key below the map)."
+        " Equal Earth projection, cropped to the conventions."
     ),
     "sizeLegend": "Users mentioning",
     "sharesTitle": "National representation: share of the {n} conventions and of the {m:,} user–convention links",
@@ -33,7 +34,7 @@ _TEXT = {
     "communityAxis": "Following community (leading country, share)",
     "communityLabel": "C{rank}  ({country} {share:.0f}%)",
     "users": "Users",
-    "enrichment": "Interest relative to all users, P(c | g) / P(c)",
+    "enrichment": "Interest relative to all users",
 
     # Figure 3
     "alignmentTitle": "Community alignment of each network (all users)",
@@ -47,12 +48,20 @@ _TEXT = {
     "Distance, 500 km": "Distance, 500 km",
     "Country only": "Country only",
     "Country only, US conventions excluded": "Country only, US conventions excluded",
+    "Distance, 250 km, US conventions excluded": "Distance, 250 km, US conventions excluded",
     "network": "Network",
-    "amiAxis": "AMI with following communities ($C_F$)",
+    "amiAxis": "AMI with following\ncommunities ($C_F$)",
     "deltaAxis": "ΔAMI × 10³",
     "zero": "ΔAMI = 0 (no geography)",
-    "testsAllTitle": "Permutation tests, all users ({n:,})",
-    "testsNoUSATitle": "Permutation tests, US conventions excluded ({n:,} users)",
+    "testsTitle": (
+        "Permutation tests, all users ({allUsers:,}; left) and US conventions excluded ({noUSA:,} users; "
+        "right)"
+    ),
+    "notTested": "Not tested",
+    "notTestedNote": (
+        "Not tested: within-country nulls were not run without US conventions (12 of the 38 countries "
+        "have one convention and 9 have two, so locations can hardly be shuffled within a country)."
+    ),
     "observedDelta": "Observed ΔAMI",
     "nullModelsNote": (
         "Rows: one permutation test per null model, grouped by geographic layer. Null models (convention "
@@ -68,9 +77,11 @@ _TEXT = {
     ),
 
     # Figure 4
-    "ratioTitle": "Merged pairs per split pair",
-    "sameTitle": "Newly merged pairs in the same following community",
-    "ratioAxis": "Merged ÷ split user pairs",
+    "mergeTitle": (
+        "Merge-split of user pairs under real country labels: merged pairs per split pair (left) and "
+        "share of the merged pairs in the same following community (right)"
+    ),
+    "ratioAxis": "User pairs merged per pair split\nwhen country links are added",
     "sameAxis": "Same-$C_F$ share of merged pairs",
     "allUsers": "All users ({n:,})",
     "noUSA": "US conventions excluded ({n:,} users)",
@@ -85,8 +96,26 @@ _TEXT = {
         " links (C_g): merged = apart before, together after; split = the reverse. Rows: null models "
         "(country labels shuffled), grouped by sample; 999 permutations each."
     ),
-    "pTwoSidedNote": "p two-sided.",
-    "pOneSidedNote": "p one-sided, (1 + #null ≥ observed) / (n + 1).",
+    "mergePNote": "Left: p two-sided. Right: p one-sided, (1 + #null ≥ observed) / (n + 1).",
+
+    # Figure 5
+    "weightTitle": "Sensitivity to the weight of the geographic layer (α)",
+    "weightNote": (
+        "Left: all users ({allUsers:,}); right: US conventions excluded ({noUSA:,} users). α = total "
+        "convention–convention weight / total user–convention weight; the main analysis uses α = 0.25; "
+        "Infomap 100 trials, seed 2026. Rows: (a) Alignment: ΔAMI = AMI(C_F, C_g) − AMI(C_F, C_0) of each "
+        "geographic layer at the α it was run at (observed networks); without US conventions the 250 km "
+        "layer only at α = 0.25. (b) Merging: user pairs merged per pair split from C_0 to C_g; (c) "
+        "Selectivity: share of the merged pairs in the same following community; both for the country-only "
+        "layer, observed (red) and the global null (country labels shuffled among all conventions, 999 "
+        "permutations per α): mean and 95% interval. p of every test in the table of country-only tests "
+        "at three α."
+    ),
+    "alphaAxis": "Weight of the geographic layer, α",
+    "mergeRateAxis": "User pairs merged\nper pair split",
+    "sameShareAxis": "Same-$C_F$ share\nof merged pairs",
+    "countryObserved": "Country only (observed)",
+    "globalNull": "Global null, mean and 95% interval",
 
     # Tables (4.5 robustness)
     "permutationTable": "Permutation tests of ΔAMI under each null model",

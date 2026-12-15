@@ -4,12 +4,12 @@ import pandas as pd
 from matplotlib.colors import Normalize
 from typing import Iterable
 
-from __plot import plt, NOTE_SIZE
+from __plot import plt, TICK_SIZE
 from setting.mytype import PATHS
 from analysis import loadNetwork
 from analysis.constant import FOLDER as ANALYSIS_FOLDER, FILES as ANALYSIS_FILES
 from .constant import FOLDER, FILES, FORMATS, FIG_SIZE, INK, HEATMAP_CMAP
-from .__style import paperStyle, newFigure, saveFigure, saveCaptions, numberText, countryName
+from .__style import paperStyle, saveFigure, saveCaptions, numberText, countryName
 from .__text import text
 
 def communityCountryInterest(
@@ -47,7 +47,7 @@ def communityCountryInterest(
     # q_uc: P summed over the conventions of every country
     countries = pd.Index(sorted(conventions["country"].unique()))
     M = np.zeros((len(conventions), len(countries)))
-    M[np.arange(len(conventions)), countries.get_indexer(conventions["country"])] = 1
+    M[np.arange(len(conventions)), countries.get_indexer(pd.Index(conventions["country"]))] = 1
     q = pd.DataFrame(P @ M, columns=countries)
 
     size = pd.Series(g).value_counts()
@@ -86,7 +86,6 @@ def communityCountryFigure(
     smoothing: float = 1.0,
     minSupport: float = 5.0,
     limit: float = 4.0,
-    figsize: str | tuple[float, float] = FIG_SIZE,
     formats: Iterable[str] = FORMATS
 ) -> pd.DataFrame:
     """
@@ -97,9 +96,12 @@ def communityCountryFigure(
     country and its share. Columns: the topCountries countries with the most interest overall,
     then all other countries as one column. Colour: enrichment E_gc (communityCountryInterest),
     RdBu_r clipped to +-limit (log2); every cell is annotated with P(c | g) / P(c).
-    Right of the rows: community sizes (users). One axes and its colour key.
+    Right of the rows: community sizes (users). One axes and its colour key (a plain bar, values
+    beyond +-limit in the end colours). Gaps between the groups of rows and before the pooled
+    column are space in the grid: all cells have the same size. Text: axis labels LABEL_SIZE,
+    tick labels TICK_SIZE, numbers NOTE_SIZE.
 
-    figsize: __plot figure size ("D" 13 x 12 in by default).
+    figsize: name of a FIG_SIZE of __plot ("D" 13 x 12 in by default).
 
     Saved to Data/Figure: fig2_community_country.<format>, title and notes in figures.md;
     community_country_interest.csv. Returns the plotted matrix
@@ -116,7 +118,11 @@ def communityCountryFigure(
     cell = rows.groupby(["community_rank", "column"])[["observed_interest", "expected_interest"]].sum()
     observed = cell["observed_interest"].unstack()[columns + [other]]
     expected = cell["expected_interest"].unstack()[columns + [other]]
-    enrichment = np.log2((observed + smoothing) / (expected + smoothing))
+    enrichment = pd.DataFrame(
+        np.log2((observed + smoothing) / (expected + smoothing)),
+        index=observed.index,
+        columns=observed.columns
+    )
     enrichment = enrichment.where(np.maximum(observed, expected) >= minSupport)
 
     # Rows: by the country holding most of the interest, then by size
@@ -136,37 +142,37 @@ def communityCountryFigure(
         for r in order
     ]
     nOther = overall.size - len(columns)
-    columnLabels = [countryName(c) for c in columns] + [text("otherCountries", n=nOther)]
+    columnLabels = [_shortName(c) for c in columns] + [text("otherCountries", n=nOther)]
 
     paperStyle()
-    fig, ax = newFigure(figsize)
+    fig, ax = plt.figure("SINGLE")
 
-    # Heatmap
-    norm = Normalize(-limit, limit)
+    # Heatmap. Gaps before the "other countries" column and between the groups of rows (same
+    # leading country) are space in the grid, so that every cell has the same size
+    nRows, nCols = enrichment.shape
+    xEdges, xCell = _grid(nCols, [nCols - 1])
+    yEdges, yCell = _grid(nRows, [i for i in range(1, nRows) if major.iloc[i] != major.iloc[i - 1]])
     values = np.ma.masked_invalid(enrichment.to_numpy())
+    grid = np.ma.masked_all((len(yEdges) - 1, len(xEdges) - 1))
+    grid[np.ix_(yCell, xCell)] = values.clip(-limit, limit)
     mesh = ax.pcolormesh(
-        values.clip(-limit, limit), cmap=HEATMAP_CMAP, norm=norm, edgecolors="white", linewidth=1.5
+        xEdges, yEdges, grid, cmap=HEATMAP_CMAP, norm=Normalize(-limit, limit),
+        edgecolors="white", linewidth=1.5
     )
-    nRows, nCols = values.shape
+    x, y = xEdges[xCell] + 0.5, yEdges[yCell] + 0.5
     for i in range(nRows):
         for j in range(nCols):
-            if not values.mask[i, j]:
+            if not np.ma.is_masked(values[i, j]):
                 ax.text(
-                    j + 0.5, i + 0.5, _ratioText(values[i, j]), ha="center", va="center",
-                    **numberText(fontsize=NOTE_SIZE * 0.8,
-                                 color="white" if abs(values[i, j]) > 2.2 else INK)
+                    x[j], y[i], _ratioText(values[i, j]), ha="center", va="center",
+                    **numberText(color="white" if abs(values[i, j]) > 2.2 else INK)
                 )
-    # Wider gaps: before the "other countries" column and between the groups of rows
-    ax.axvline(nCols - 1, color="white", linewidth=9)
-    for i in range(1, nRows):
-        if major.iloc[i] != major.iloc[i - 1]:
-            ax.axhline(i, color="white", linewidth=12)
     ax.grid(False)
-    ax.set_xlim(0, nCols)
-    ax.set_ylim(nRows, 0)
-    ax.set_xticks(np.arange(nCols) + 0.5, columnLabels)
-    ax.set_yticks(np.arange(nRows) + 0.5, labels)
-    ax.tick_params(length=0, labelsize=NOTE_SIZE)
+    ax.set_xlim(0, xEdges[-1])
+    ax.set_ylim(yEdges[-1], 0)
+    ax.set_xticks(x, columnLabels)
+    ax.set_yticks(y, labels)
+    ax.tick_params(length=0)
     for spine in ax.spines.values():
         spine.set_visible(False)
     ax.xaxis.set_ticks_position("top")
@@ -176,25 +182,23 @@ def communityCountryFigure(
     ax.set_xlabel(text("countryAxis"), labelpad=12)
     ax.set_ylabel(text("communityAxis"))
 
-    # Community sizes, as a column of numbers right of the heatmap
-    n = sizes.loc[order].to_numpy()
-    for i, value in enumerate(n):
-        ax.text(nCols + 0.2, i + 0.5, f"{value:,}", ha="left", va="center", clip_on=False, **numberText())
+    # Community sizes, as a column of numbers right of the heatmap, headed like the columns
+    usersX = xEdges[-1] + 0.25
+    for yi, value in zip(y, sizes.loc[order].to_numpy()):
+        ax.text(usersX, yi, f"{value:,}", ha="left", va="center", clip_on=False, **numberText())
+    tickPad = plt.plt.rcParams["xtick.major.pad"]
     ax.annotate(
-        text("users"), (nCols + 0.7, 0), xytext=(0, 10), textcoords="offset points",
-        ha="left", va="bottom", rotation=40, rotation_mode="anchor", fontsize=NOTE_SIZE,
-        fontweight="bold", color=INK, annotation_clip=False
+        text("users"), (usersX + 0.5, 0), xytext=(0, tickPad), textcoords="offset points",
+        ha="left", va="bottom", rotation=40, rotation_mode="anchor", fontsize=TICK_SIZE,
+        color=INK, annotation_clip=False
     )
 
-    # Colour key
-    bar = fig.colorbar(
-        mesh, ax=ax, location="bottom", extend="both", fraction=0.035, pad=0.02, aspect=35, shrink=0.9
-    )
+    # Colour key: a plain bar under the heatmap
+    bar = fig.colorbar(mesh, ax=ax, location="bottom", fraction=0.035, pad=0.03, aspect=35, shrink=0.9)
     ticks = np.arange(-limit, limit + 1, 2 if limit >= 4 else 1)
-    bar.set_ticks(ticks, labels=[_ratioLabel(t) for t in ticks])
-    bar.outline.set_visible(False)
-    bar.ax.tick_params(length=4, labelsize=NOTE_SIZE)
-    bar.set_label(text("enrichment"), fontweight="bold")
+    bar.set_ticks(ticks.tolist(), labels=[_ratioLabel(t) for t in ticks])
+    bar.ax.tick_params(length=4)
+    bar.set_label(text("enrichment"))
 
     saveFigure(fig, dataPath, FILES.communityCountry, formats)
     saveCaptions(dataPath, {
@@ -209,7 +213,23 @@ def communityCountryFigure(
 
     return enrichment.rename(columns={other: f"Other {nOther}"})
 
-# Country name for the row labels (short English names as in the data)
+# Edges of n cells of width 1 in a row, with a gap (GAP cells wide) before each index in breaks;
+# and the position of every cell among the cells between the edges (gaps are cells too, left empty)
+def _grid(
+    n: int,
+    breaks: list[int],
+    gap: float = 0.3
+) -> tuple[np.ndarray, np.ndarray]:
+    edges, cells = [0.0], []
+    for i in range(n):
+        if i in breaks:
+            edges.append(edges[-1] + gap)
+        cells.append(len(edges) - 1)
+        edges.append(edges[-1] + 1)
+
+    return np.array(edges), np.array(cells)
+
+# Country name for the row and column labels (short English names as in the data)
 def _shortName(country: str) -> str:
     if country == "Other":
         return "Other"

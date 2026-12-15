@@ -90,8 +90,8 @@ def loadNetwork(
     nUsers, nConventions = len(users), len(conventions)
 
     # P = B with every row divided by its sum
-    row = userPos.get_indexer(mentions["uid"])
-    col = conventionPos.get_indexer(mentions["conv_idx"])
+    row = userPos.get_indexer(pd.Index(mentions["uid"]))
+    col = conventionPos.get_indexer(pd.Index(mentions["conv_idx"]))
     if (row < 0).any() or (col < 0).any():
         raise ValueError("uid or conv_idx mapping failed.")
     B = sparse.coo_array(
@@ -106,8 +106,8 @@ def loadNetwork(
     )
 
     # F, follows inside the kept users only
-    src = userPos.get_indexer(follows["src_uid"])
-    dst = userPos.get_indexer(follows["dst_uid"])
+    src = userPos.get_indexer(pd.Index(follows["src_uid"]))
+    dst = userPos.get_indexer(pd.Index(follows["dst_uid"]))
     keep = (src >= 0) & (dst >= 0) & (src != dst)
     F = sparse.coo_array(
         (np.ones(int(keep.sum()), dtype=np.float32), (src[keep], dst[keep])),
