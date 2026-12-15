@@ -19,13 +19,22 @@ MERGE_SPLIT_RUNS = {
     "Distance, 250 km": "bandwidth_250_global",
     "Distance, 500 km": "bandwidth_500_within_country",
     "Country only": "country_global",
-    "Country only, US conventions excluded": "country_global_no_USA"
+    "Country only, US conventions excluded": "country_global_no_USA",
+    # alpha sensitivity (other weights of the geographic layer, global nulls)
+    "Country only, α = 0.10": "country_global_alpha010",
+    "Country only, α = 0.50": "country_global_alpha050",
+    "Country only, US conventions excluded, α = 0.10": "country_global_no_USA_alpha010",
+    "Country only, US conventions excluded, α = 0.50": "country_global_no_USA_alpha050"
 }
 NULL_RUNS = {
     "Distance, 250 km": ("bandwidth_250_global", "bandwidth_250_within_country"),
     "Distance, 500 km": ("bandwidth_500_within_country",),
     "Country only": ("country_global", "country_popularity", "country_popularity_10"),
-    "Country only, US conventions excluded": ("country_global_no_USA", "country_popularity_no_USA")
+    "Country only, US conventions excluded": ("country_global_no_USA", "country_popularity_no_USA"),
+    "Country only, α = 0.10": ("country_global_alpha010",),
+    "Country only, α = 0.50": ("country_global_alpha050",),
+    "Country only, US conventions excluded, α = 0.10": ("country_global_no_USA_alpha010",),
+    "Country only, US conventions excluded, α = 0.50": ("country_global_no_USA_alpha050",)
 }
 # Statistics compared with the null; "greater": one-sided hypothesis, "two-sided": descriptive
 NULL_STATISTICS = {
@@ -65,7 +74,7 @@ def communityMergeSplit(
     the other statistics two-sided, descriptive). Pair statistics weigh large communities most.
 
     runs: model label -> run in Data/Analysis (user_communities.csv with following_community,
-        baseline_interest_community, geographic_interest_community).
+        baseline_interest_community, geographic_interest_community); runs not found are left out.
     nullRuns: model label -> runs whose permutations are the null (one row per run and statistic);
         runs without saved statistics are skipped with a note.
 
@@ -83,6 +92,9 @@ def communityMergeSplit(
 
     summary, baseline, geographic = [], [], []
     for model, run in runs.items():
+        if not os.path.exists(os.path.join(dataPath, FOLDER, run, FILES.communities)):
+            print(f"{run} not found: {model} left out.")
+            continue
         communities = _communities(dataPath, run)
         row, perBaseline, perGeographic = _mergeSplit(
             communities["baseline_interest_community"].to_numpy(),
@@ -112,6 +124,8 @@ def communityMergeSplit(
     observed = summary.set_index("model")
     tests = []
     for model, nullList in nullRuns.items():
+        if model not in observed.index:
+            continue
         for run in nullList:
             null, source = _nullStatistics(dataPath, run)
             if null is None:

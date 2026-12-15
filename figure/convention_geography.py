@@ -2,21 +2,21 @@ import os
 import numpy as np
 import pandas as pd
 import geopandas as gpd
-import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
 from typing import Iterable
 
+from __plot import NOTE_SIZE
 from setting.mytype import PATHS
 from analysis import loadNetwork
-from .constant import FOLDER, FILES, FORMATS, WIDTH_IN, NOTE_SIZE, INK, BLUE, RED, LAND
-from .__style import paperStyle, saveFigure, panelHeading, numberText, countryName
-from .__text import LANGUAGE, text
+from .constant import FOLDER, FILES, FORMATS, FIG_SIZE, INK, BLUE, RED, LAND
+from .__style import paperStyle, newFigure, saveFigure, saveCaptions, numberText, countryName
+from .__text import text
 
 # Equal Earth, equal-area world projection
 PROJECTION = "EPSG:8857"
 
 def conventionGeographyFigure(
     dataPath: PATHS,
-    language: LANGUAGE = "en",
     basemap: PATHS | None = None,
     topCountries: int = 10,
     labelConventions: Iterable[str] = (
@@ -26,37 +26,35 @@ def conventionGeographyFigure(
     formats: Iterable[str] = FORMATS
 ) -> pd.DataFrame:
     """
-    Figure 1. Convention geography and unequal national representation.
+    Figure 1. Convention geography and unequal national representation; two figures.
 
-    a: map of the conventions (convention locations, not user locations); circle area is the
-       number of users mentioning the convention.
-    b: per country, share of the conventions and share of the user-convention links (B),
-       topCountries countries with the most links and the rest as one row; log scale, so equal
-       distances are equal ratios.
+    1a (fig1a_convention_map): map of the conventions (convention locations, not user locations);
+       circle area is the number of users mentioning the convention.
+    1b (fig1b_country_shares): per country, share of the conventions and share of the
+       user-convention links (B), topCountries countries with the most links and the rest as one
+       row; log scale, so equal distances are equal ratios.
 
-    language: "en" or "zh" (text of the figure; convention names stay in English).
     basemap: polygon file of the countries (any format geopandas reads); default the Natural
         Earth low-resolution countries shipped with pyogrio.
     labelConventions: conventions named on the map.
+    figsize: __plot figure size ("D" 13 x 12 in by default).
 
-    Saved to Data/Figure: <language>/fig1_convention_geography.<format>, country_summary.csv
-    (every country). Returns the country summary.
+    Saved to Data/Figure: fig1a_convention_map.<format>, fig1b_country_shares.<format>, titles and
+    notes in figures.md; country_summary.csv (every country).
+    Returns the country summary.
     """
     users, conventions, P, _ = loadNetwork(dataPath)
     conventions = conventions.copy()
     conventions["users"] = np.diff(P.tocsc().indptr)
     summary = _countrySummary(conventions, P, len(users))
+    paperStyle()
 
-    paperStyle(language)
-    fig = plt.figure(figsize=(WIDTH_IN, 6.1))
-    grid = fig.add_gridspec(2, 1, height_ratios=[3.3, 2.3], hspace=0.14)
-
-    # a: map
-    ax = fig.add_subplot(grid[0])
+    # 1a: map
+    fig, ax = newFigure("D_2_3")
     world = gpd.read_file(basemap or _defaultBasemap())
     world = world[world["name"] != "Antarctica"] if "name" in world.columns else world
     world = world.to_crs(PROJECTION)
-    world.plot(ax=ax, facecolor=LAND, edgecolor="black", linewidth=0.3)
+    world.plot(ax=ax, facecolor=LAND, edgecolor="black", linewidth=0.6)
     points = gpd.GeoSeries(
         gpd.points_from_xy(conventions["longitude"], conventions["latitude"]), crs="EPSG:4326"
     ).to_crs(PROJECTION)
@@ -64,7 +62,7 @@ def conventionGeographyFigure(
     order = conventions.sort_values("users", ascending=False)
     ax.scatter(
         order["x"], order["y"], s=_area(order["users"]), color=BLUE, alpha=0.6,
-        edgecolor="white", linewidth=0.4, zorder=3
+        edgecolor="white", linewidth=1.0, zorder=3
     )
     for name in labelConventions:
         row = conventions[conventions["name"] == name]
@@ -75,39 +73,38 @@ def conventionGeographyFigure(
     ax.set_ylim(ymin + 0.08 * (ymax - ymin), ymax)
     ax.grid(False)
     ax.set_axis_off()
-    panelHeading(
-        ax, "a", text("mapTitle", language, n=len(conventions), k=summary["country"].nunique()), y=1.04
-    )
-    # Size key
     for n in (100, 1000, 5000):
         ax.scatter([], [], s=_area(n), color=BLUE, alpha=0.6, edgecolor="white", label=f"{n:,}")
+    # Size key under the map, in one row
     ax.legend(
-        title=text("sizeLegend", language), loc="lower left", bbox_to_anchor=(0.01, 0.05),
-        labelspacing=1.4, borderpad=0.9, handletextpad=1.3, alignment="left"
+        title=text("sizeLegend"), loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=3,
+        fontsize=NOTE_SIZE, title_fontsize=NOTE_SIZE, borderpad=0.8, handletextpad=0.8,
+        columnspacing=2.5
     )
+    saveFigure(fig, dataPath, FILES.conventionMap, formats)
 
-    # b: shares per country
-    ax = fig.add_subplot(grid[1])
-    rows = _shareRows(summary, topCountries, language)
+    # 1b: shares per country
+    fig, ax = newFigure("D_1_3")
+    rows = _shareRows(summary, topCountries)
     y = np.arange(len(rows))[::-1]
     for yi, (_, row) in zip(y, rows.iterrows()):
         ax.plot(
             [row["conventions_share"], row["links_share"]], [yi, yi],
-            color="gray", linewidth=1.2, zorder=2
+            color="gray", linewidth=3, zorder=2
         )
     ax.scatter(
-        rows["conventions_share"], y, s=30, color=RED, edgecolor="white", linewidth=0.6,
-        zorder=3, label=text("conventionsShare", language)
+        rows["conventions_share"], y, s=320, color=RED, edgecolor="white", linewidth=1.5,
+        zorder=3, label=text("conventionsShare")
     )
     ax.scatter(
-        rows["links_share"], y, s=30, color=BLUE, edgecolor="white", linewidth=0.6,
-        zorder=3, label=text("linksShare", language)
+        rows["links_share"], y, s=320, color=BLUE, edgecolor="white", linewidth=1.5,
+        zorder=3, label=text("linksShare")
     )
     top = rows.iloc[0]
     for value, offset in ((top["conventions_share"], -1), (top["links_share"], 1)):
         ax.annotate(
-            f"{value:.1f}%", (value, y[0]), xytext=(6 * offset, 0), textcoords="offset points",
-            ha="left" if offset > 0 else "right", va="center", **numberText(fontsize=NOTE_SIZE + 0.5)
+            f"{value:.1f}%", (value, y[0]), xytext=(14 * offset, 0), textcoords="offset points",
+            ha="left" if offset > 0 else "right", va="center", **numberText()
         )
     ax.set_xscale("log")
     ticks = [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100]
@@ -116,20 +113,24 @@ def conventionGeographyFigure(
     ax.set_xlim(0.15, 140)
     ax.set_yticks(y, rows["label"])
     ax.set_ylim(-0.7, len(rows) - 0.3)
-    ax.set_xlabel(text("sharesAxis", language))
-    ax.set_ylabel(text("country", language))
-    ax.legend(loc="upper left", bbox_to_anchor=(0.005, 0.99))
-    panelHeading(
-        ax, "b",
-        text("sharesTitle", language, n=len(conventions), m=int(summary["links"].sum())),
-        x=-0.2, y=1.04
-    )
+    ax.set_xlabel(text("sharesAxis"))
+    ax.set_ylabel(text("country"))
+    ax.legend(loc="upper left", bbox_to_anchor=(0.005, 0.995))
+    saveFigure(fig, dataPath, FILES.countryShares, formats)
 
-    saveFigure(fig, dataPath, FILES.conventionGeography, formats, language)
+    saveCaptions(dataPath, {
+        FILES.conventionMap: (
+            text("mapTitle", n=len(conventions), k=summary["country"].nunique()),
+            text("mapNote")
+        ),
+        FILES.countryShares: (
+            text("sharesTitle", n=len(conventions), m=int(summary["links"].sum())),
+            text("sharesNote", top=topCountries)
+        )
+    })
     summary.to_csv(
         os.path.join(dataPath, FOLDER, FILES.countrySummary), index=False, encoding="utf-8-sig"
     )
-    plt.show()
 
     return summary
 
@@ -144,25 +145,25 @@ def _defaultBasemap() -> str:
         raise FileNotFoundError("No basemap found; pass basemap= a countries polygon file.")
     return path
 
-# Marker area in pt^2, proportional to the number of users
+# Marker area in pt^2, proportional to the number of users (size "D")
 def _area(users) -> np.ndarray:
-    return 2 + 0.04 * np.asarray(users, dtype=float)
+    return 6 + 0.13 * np.asarray(users, dtype=float)
 
-# Convention name beside its circle, with a thin leader
+# Convention name beside its circle, with a thin leader (offsets in points)
 def _labelPoint(
-    ax: plt.Axes,
+    ax: Axes,
     row: pd.Series
 ) -> None:
     offsets = {
-        "Midwest FurFest": (-42, 26), "Anthrocon": (52, 4), "Furry Weekend Atlanta": (-52, -26),
-        "ConFuzzled": (-38, -30), "Eurofurence": (50, -4), "NordicFuzzCon": (46, 10)
+        "Midwest FurFest": (-110, 70), "Anthrocon": (130, 10), "Furry Weekend Atlanta": (-120, -85),
+        "ConFuzzled": (-110, 55), "Eurofurence": (125, -10), "NordicFuzzCon": (115, 30)
     }
-    dx, dy = offsets.get(row["name"], (20, 14))
+    dx, dy = offsets.get(row["name"], (50, 35))
     ax.annotate(
         row["name"], (row["x"], row["y"]), xytext=(dx, dy), textcoords="offset points",
         ha="center", va="center", fontsize=NOTE_SIZE, color=INK, zorder=5,
         bbox=dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="none", alpha=0.85),
-        arrowprops=dict(arrowstyle="-", color="black", linewidth=0.4, shrinkA=0, shrinkB=2)
+        arrowprops=dict(arrowstyle="-", color="black", linewidth=1.0, shrinkA=0, shrinkB=4)
     )
 
 # Conventions, users and user-convention links of every country
@@ -194,15 +195,14 @@ def _countrySummary(
 # The topCountries countries with the most links, the rest as one row
 def _shareRows(
     summary: pd.DataFrame,
-    topCountries: int,
-    language: LANGUAGE
+    topCountries: int
 ) -> pd.DataFrame:
     top = summary.head(topCountries).copy()
-    top["label"] = top["country"].map(lambda c: countryName(c, language))
+    top["label"] = top["country"].map(lambda c: countryName(str(c)))
     rest = summary.iloc[topCountries:]
     if len(rest):
         other = rest[["conventions", "links", "conventions_share", "links_share"]].sum()
-        other["label"] = text("otherCountries", language, n=len(rest))
+        other["label"] = text("otherCountries", n=len(rest))
         top = pd.concat([top, other.to_frame().T], ignore_index=True)
     for column in ("conventions_share", "links_share"):
         top[column] = top[column].astype(float)

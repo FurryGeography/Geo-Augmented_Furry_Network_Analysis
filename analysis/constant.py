@@ -18,6 +18,8 @@ class __FILES:
     mergeSplitGeographic: str = "merge_split_geographic_communities.csv" # merge-split: per C_g community
     mergeSplitNull: str = "merge_split_null.csv"            # merge-split: observed vs permutation null
     mergeSplitPermutations: str = "merge_split_permutations.csv" # in a run folder: merge-split per permutation
+    alphaSensitivity: str = "alpha_sensitivity.csv"        # alpha sensitivity: one row per layer and alpha
+    alphaCommunities: str = "alpha_communities.csv"         # alpha sensitivity: C_g of every user, layer, alpha
 FILES = __FILES()
 
 # Mean Earth radius, km

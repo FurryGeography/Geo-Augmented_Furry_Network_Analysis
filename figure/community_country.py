@@ -1,16 +1,16 @@
 import os
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 from matplotlib.colors import Normalize
 from typing import Iterable
 
+from __plot import plt, NOTE_SIZE
 from setting.mytype import PATHS
 from analysis import loadNetwork
 from analysis.constant import FOLDER as ANALYSIS_FOLDER, FILES as ANALYSIS_FILES
-from .constant import FOLDER, FILES, FORMATS, WIDTH_IN, NOTE_SIZE, INK, SLATE, HEATMAP_CMAP
-from .__style import paperStyle, saveFigure, numberText, countryName
-from .__text import LANGUAGE, text
+from .constant import FOLDER, FILES, FORMATS, FIG_SIZE, INK, HEATMAP_CMAP
+from .__style import paperStyle, newFigure, saveFigure, saveCaptions, numberText, countryName
+from .__text import text
 
 def communityCountryInterest(
     dataPath: PATHS,
@@ -80,13 +80,13 @@ def communityCountryInterest(
 
 def communityCountryFigure(
     dataPath: PATHS,
-    language: LANGUAGE = "en",
     runName: str = "country_global",
     topCommunities: int = 20,
     topCountries: int = 12,
     smoothing: float = 1.0,
     minSupport: float = 5.0,
     limit: float = 4.0,
+    figsize: str | tuple[float, float] = FIG_SIZE,
     formats: Iterable[str] = FORMATS
 ) -> pd.DataFrame:
     """
@@ -97,12 +97,13 @@ def communityCountryFigure(
     country and its share. Columns: the topCountries countries with the most interest overall,
     then all other countries as one column. Colour: enrichment E_gc (communityCountryInterest),
     RdBu_r clipped to +-limit (log2); every cell is annotated with P(c | g) / P(c).
-    Right: community sizes.
+    Right of the rows: community sizes (users). One axes and its colour key.
 
-    language: "en" or "zh".
+    figsize: __plot figure size ("D" 13 x 12 in by default).
 
-    Saved to Data/Figure: <language>/fig2_community_country.<format>, community_country_interest.csv.
-    Returns the plotted matrix (enrichment, NaN where blank).
+    Saved to Data/Figure: fig2_community_country.<format>, title and notes in figures.md;
+    community_country_interest.csv. Returns the plotted matrix
+    (enrichment, NaN where blank).
     """
     interest = communityCountryInterest(dataPath, runName, smoothing, minSupport)
 
@@ -129,26 +130,22 @@ def communityCountryFigure(
     enrichment, share, major = enrichment.loc[order], share.loc[order], major.loc[order]
     labels = [
         text(
-            "communityLabel", language, rank=r,
-            country=_shortName(major[r], language), share=100 * share.loc[r, major[r]]
+            "communityLabel", rank=r,
+            country=_shortName(major[r]), share=100 * share.loc[r, major[r]]
         )
         for r in order
     ]
     nOther = overall.size - len(columns)
-    columnLabels = [countryName(c, language) for c in columns] + [text("otherCountries", language, n=nOther)]
+    columnLabels = [countryName(c) for c in columns] + [text("otherCountries", n=nOther)]
 
-    paperStyle(language)
-    fig = plt.figure(figsize=(WIDTH_IN, 5.4))
-    grid = fig.add_gridspec(
-        2, 2, width_ratios=[5.2, 1.0], height_ratios=[1, 0.028], wspace=0.04, hspace=0.1
-    )
+    paperStyle()
+    fig, ax = newFigure(figsize)
 
     # Heatmap
-    ax = fig.add_subplot(grid[0, 0])
     norm = Normalize(-limit, limit)
     values = np.ma.masked_invalid(enrichment.to_numpy())
     mesh = ax.pcolormesh(
-        values.clip(-limit, limit), cmap=HEATMAP_CMAP, norm=norm, edgecolors="white", linewidth=0.6
+        values.clip(-limit, limit), cmap=HEATMAP_CMAP, norm=norm, edgecolors="white", linewidth=1.5
     )
     nRows, nCols = values.shape
     for i in range(nRows):
@@ -156,67 +153,67 @@ def communityCountryFigure(
             if not values.mask[i, j]:
                 ax.text(
                     j + 0.5, i + 0.5, _ratioText(values[i, j]), ha="center", va="center",
-                    **numberText(fontsize=NOTE_SIZE - 0.5,
+                    **numberText(fontsize=NOTE_SIZE * 0.8,
                                  color="white" if abs(values[i, j]) > 2.2 else INK)
                 )
     # Wider gaps: before the "other countries" column and between the groups of rows
-    ax.axvline(nCols - 1, color="white", linewidth=4)
+    ax.axvline(nCols - 1, color="white", linewidth=9)
     for i in range(1, nRows):
         if major.iloc[i] != major.iloc[i - 1]:
-            ax.axhline(i, color="white", linewidth=6)
+            ax.axhline(i, color="white", linewidth=12)
     ax.grid(False)
     ax.set_xlim(0, nCols)
     ax.set_ylim(nRows, 0)
     ax.set_xticks(np.arange(nCols) + 0.5, columnLabels)
     ax.set_yticks(np.arange(nRows) + 0.5, labels)
-    ax.tick_params(length=0)
+    ax.tick_params(length=0, labelsize=NOTE_SIZE)
     for spine in ax.spines.values():
         spine.set_visible(False)
     ax.xaxis.set_ticks_position("top")
     ax.xaxis.set_label_position("top")
-    plt.setp(ax.get_xticklabels(), rotation=40, ha="left", rotation_mode="anchor")
-    ax.set_xlabel(text("countryAxis", language), labelpad=6)
-    ax.set_ylabel(text("communityAxis", language))
+    for label in ax.get_xticklabels():
+        label.set(rotation=40, ha="left", rotation_mode="anchor")
+    ax.set_xlabel(text("countryAxis"), labelpad=12)
+    ax.set_ylabel(text("communityAxis"))
 
-    # Community sizes
-    axSize = fig.add_subplot(grid[0, 1], sharey=ax)
+    # Community sizes, as a column of numbers right of the heatmap
     n = sizes.loc[order].to_numpy()
-    axSize.barh(np.arange(nRows) + 0.5, n, height=0.6, color=SLATE)
     for i, value in enumerate(n):
-        axSize.text(value, i + 0.5, f" {value:,}", va="center", ha="left", **numberText(fontsize=NOTE_SIZE))
-    axSize.set_xlim(0, n.max() * 1.5)
-    axSize.tick_params(axis="y", left=False, labelleft=False)
-    axSize.set_xticks([])
-    axSize.grid(False)
-    for spine in axSize.spines.values():
-        spine.set_visible(False)
-    axSize.xaxis.set_label_position("top")
-    axSize.set_xlabel(text("users", language), labelpad=6)
+        ax.text(nCols + 0.2, i + 0.5, f"{value:,}", ha="left", va="center", clip_on=False, **numberText())
+    ax.annotate(
+        text("users"), (nCols + 0.7, 0), xytext=(0, 10), textcoords="offset points",
+        ha="left", va="bottom", rotation=40, rotation_mode="anchor", fontsize=NOTE_SIZE,
+        fontweight="bold", color=INK, annotation_clip=False
+    )
 
     # Colour key
-    axKey = fig.add_subplot(grid[1, 0])
-    bar = fig.colorbar(mesh, cax=axKey, orientation="horizontal", extend="both")
+    bar = fig.colorbar(
+        mesh, ax=ax, location="bottom", extend="both", fraction=0.035, pad=0.02, aspect=35, shrink=0.9
+    )
     ticks = np.arange(-limit, limit + 1, 2 if limit >= 4 else 1)
     bar.set_ticks(ticks, labels=[_ratioLabel(t) for t in ticks])
     bar.outline.set_visible(False)
-    bar.ax.tick_params(length=2)
-    bar.set_label(text("enrichment", language, n=minSupport), fontweight=plt.rcParams["axes.labelweight"])
+    bar.ax.tick_params(length=4, labelsize=NOTE_SIZE)
+    bar.set_label(text("enrichment"), fontweight="bold")
 
-    saveFigure(fig, dataPath, FILES.communityCountry, formats, language)
-    plt.show()
+    saveFigure(fig, dataPath, FILES.communityCountry, formats)
+    saveCaptions(dataPath, {
+        FILES.communityCountry: (
+            text("communityTitle"),
+            text(
+                "communityNote", top=topCommunities, k=topCountries,
+                low=_ratioLabel(-limit), high=_ratioLabel(limit), n=minSupport
+            )
+        )
+    })
 
     return enrichment.rename(columns={other: f"Other {nOther}"})
 
 # Country name for the row labels (short English names as in the data)
-def _shortName(
-    country: str,
-    language: LANGUAGE
-) -> str:
+def _shortName(country: str) -> str:
     if country == "Other":
-        return "其他" if language == "zh" else "Other"
-    if language == "zh":
-        return countryName(country, language)
-    return country if len(country) <= 9 else countryName(country, language)
+        return "Other"
+    return country if len(country) <= 9 else countryName(country)
 
 # log2 enrichment -> ratio as written in a cell
 def _ratioText(log2Value: float) -> str:
